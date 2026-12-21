@@ -1,0 +1,741 @@
+<!doctype html>
+<html lang="en-AU">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#ff7ac1" />
+  <title>Multipeel — Retro Sticker Press (v8.3)</title>
+  <style>
+    :root {
+      --bg: #fff5fa;
+      --ink: #2b2338;
+      --muted: #6e6180;
+      --pink: #ff7ac1;
+      --pink-soft: #ffe3f1;
+      --butter: #ffe58f;
+      --mint: #b7f0dc;
+      --sky: #cce7ff;
+      --lav: #e5dbff;
+      --border: #2b2338;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0;
+      font-family: ui-rounded, "SF Pro Rounded", system-ui, -apple-system, sans-serif;
+      background-color: var(--bg);
+      background-image:
+        linear-gradient(rgba(255,122,193,0.12) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255,122,193,0.12) 1px, transparent 1px);
+      background-size: 26px 26px;
+      color: var(--ink);
+      min-height: 100dvh;
+      overflow-x: hidden;
+    }
+    .btn {
+      border: 3px solid var(--border); border-radius: 16px; background: #fff; color: var(--ink);
+      font-weight: 900; font-size: 14px; padding: 10px 14px; cursor: pointer;
+      box-shadow: 0 4px 0 var(--border); transition: transform 0.08s ease, box-shadow 0.08s ease;
+    }
+    .btn:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--border); }
+    .btn.pink { background: var(--pink); color: #fff; }
+    .btn.mint { background: var(--mint); }
+    .btn.butter { background: var(--butter); }
+    .btn.sky { background: var(--sky); }
+    .btn.lav { background: var(--lav); }
+    .btn.sm { padding: 6px 10px; font-size: 12px; border-radius: 11px; box-shadow: 0 3px 0 var(--border); display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+
+    header {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 10px 16px; background: #fff; border-bottom: 3px solid var(--border);
+      position: sticky; top: 0; z-index: 30; gap: 8px; flex-wrap: wrap;
+    }
+    .brand-group { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; }
+    .logo {
+      background: linear-gradient(135deg, var(--pink), var(--butter), var(--mint), var(--sky));
+      border: 3px solid var(--border); border-radius: 14px; padding: 5px 12px;
+      font-weight: 900; font-size: 16px; letter-spacing: 0.4px; box-shadow: 0 3px 0 var(--border);
+      flex-shrink: 0;
+    }
+    .hud, .tabs { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+    .pill {
+      background: var(--pink-soft); border: 2px solid var(--border);
+      border-radius: 999px; padding: 4px 10px; font-size: 12px; font-weight: 800; white-space: nowrap;
+    }
+    .tab-btn.active { background: var(--butter); }
+
+    .overlay {
+      position: fixed; inset: 0; background: rgba(43,35,56,0.55);
+      backdrop-filter: blur(4px); display: none; align-items: center; justify-content: center;
+      padding: 18px; z-index: 100;
+    }
+    .overlay.show { display: flex; }
+    .onboard-card {
+      background: #fff; border: 4px solid var(--border); border-radius: 28px;
+      max-width: 540px; width: 100%; padding: 26px; text-align: center;
+      box-shadow: 0 10px 0 var(--border);
+    }
+    .pack-picks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 16px 0; }
+    .pack-choice {
+      border: 3px solid var(--border); border-radius: 18px; padding: 12px;
+      background: #fffdf8; cursor: pointer; font-weight: 800; font-size: 15px;
+      box-shadow: 0 4px 0 var(--border); display: flex; flex-direction: column; align-items: center; gap: 6px;
+    }
+    .pack-choice.selected { background: var(--sky); transform: translateY(-2px); }
+    .step-dots { display: flex; justify-content: center; gap: 8px; margin-bottom: 14px; }
+    .sdot { width: 10px; height: 10px; border-radius: 50%; border: 2px solid var(--border); background: #fff; }
+    .sdot.active { background: var(--pink); }
+
+    main { max-width: 1100px; margin: 0 auto; padding: 16px; }
+    .view { display: none; }
+    .view.active { display: block; }
+
+    .press-layout {
+      display: grid;
+      grid-template-columns: minmax(0, 1.35fr) minmax(280px, 0.65fr);
+      gap: 18px;
+      align-items: start;
+    }
+    @media (max-width: 860px) { .press-layout { grid-template-columns: minmax(0, 1fr); } }
+
+    .machine {
+      background: #ffc2e2; border: 4px solid var(--border); border-radius: 28px;
+      padding: 16px; box-shadow: 0 8px 0 var(--border); min-width: 0;
+    }
+    .countdown-bar {
+      background: #fff; border: 3px solid var(--border); border-radius: 16px;
+      padding: 9px 12px; margin-bottom: 10px;
+      display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+    }
+    .countdown-label { font-weight: 900; font-size: 13px; }
+    .slots { display: flex; gap: 6px; align-items: center; }
+    .tick-box {
+      width: 28px; height: 28px; border-radius: 8px;
+      border: 2.5px solid var(--border); background: #fff6fa;
+      display: grid; place-items: center; font-size: 15px; font-weight: 900; color: transparent;
+    }
+    .tick-box.checked {
+      background: #7ee8b8; color: var(--ink);
+    }
+
+    .machine-top {
+      display: flex; justify-content: space-between; align-items: center;
+      margin-bottom: 10px; flex-wrap: wrap; gap: 6px;
+    }
+    .pack-switcher { display: flex; gap: 5px; flex-wrap: wrap; min-width: 0; }
+
+    .screen {
+      background: #fffdf7; border: 3px solid var(--border); border-radius: 20px;
+      padding: 14px; box-shadow: inset 0 3px 0 rgba(0,0,0,0.05); margin-bottom: 12px; min-width: 0;
+    }
+    .customer-row { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+    .avatar {
+      width: 52px; height: 52px; border-radius: 15px; background: var(--butter);
+      border: 2.5px solid var(--border); display: grid; place-items: center; flex-shrink: 0; padding: 5px;
+    }
+    .speech {
+      background: var(--sky); border: 2.5px solid var(--border); border-radius: 16px;
+      padding: 9px 12px; font-weight: 800; font-size: 14px; flex: 1; min-width: 0;
+    }
+    .meta-row { display: flex; justify-content: center; gap: 8px; align-items: center; margin-top: 4px; flex-wrap: wrap; }
+    .equation-badge {
+      display: inline-block; background: #fff; border: 2.5px solid var(--border);
+      border-radius: 13px; padding: 5px 14px; font-size: 26px; font-weight: 900;
+    }
+    .bucket-chip {
+      font-size: 11px; font-weight: 900; border: 2px solid var(--border);
+      border-radius: 999px; padding: 3px 10px; background: var(--lav);
+    }
+
+    .guide-box {
+      display: none; margin-top: 10px; background: #fffbe6;
+      border: 2px dashed var(--border); border-radius: 14px; padding: 10px; max-width: 100%;
+    }
+    .guide-box.show { display: block; }
+    .guide-header { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 6px; }
+    .close-guide {
+      border: 2px solid var(--border); background: #fff; border-radius: 999px;
+      padding: 2px 9px; font-size: 11px; font-weight: 900; cursor: pointer; flex-shrink: 0;
+    }
+    .array-wrap { max-width: 100%; overflow-x: auto; }
+    .array-table { border-collapse: separate; border-spacing: 3px; }
+    .axis-label { font-size: 10px; font-weight: 900; color: var(--muted); text-align: center; min-width: 13px; line-height: 1; }
+    .gdot { width: 13px; height: 13px; border-radius: 4px; background: var(--pink); border: 1.5px solid var(--border); }
+    .div-row-box { border: 1.5px dashed rgba(43,35,56,0.35); border-radius: 8px; padding: 3px 6px; display: inline-flex; align-items: center; gap: 3px; margin-bottom: 3px; }
+    .div-row-wrap { display: flex; flex-direction: column; gap: 2px; }
+    .div-row-tag { font-size: 10px; font-weight: 900; color: var(--muted); min-width: 18px; }
+
+    .choices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    .stamp-btn {
+      background: #fff; border: 3px solid var(--border); border-radius: 18px;
+      padding: 15px 10px; font-size: 26px; font-weight: 900; cursor: pointer;
+      box-shadow: 0 5px 0 var(--border);
+    }
+    .stamp-btn:active { transform: translateY(3px); box-shadow: 0 2px 0 var(--border); }
+    .stamp-btn.wrong { background: #ffe4e4; }
+
+    .slot-bar { height: 14px; background: var(--border); border-radius: 999px; margin: 14px 10px 0; }
+    .peel-tray {
+      background: #fff; border: 3px dashed var(--border); border-top: none;
+      border-radius: 0 0 20px 20px; margin: 0 18px; padding: 12px; text-align: center; display: none;
+    }
+    .peel-tray.show { display: block; }
+    .fresh-sticker {
+      display: inline-flex; flex-direction: column; align-items: center; justify-content: center;
+      border: 3px solid var(--border); border-radius: 16px; padding: 10px 20px;
+      background: #fff; cursor: pointer; box-shadow: 0 5px 0 var(--border); gap: 3px;
+    }
+    .fresh-sticker.holo { background: linear-gradient(135deg, #ffe3f1, #fff4b8, #c9fff0, #d8ecff, #ebd9ff); }
+
+    .album-panel {
+      background: #fff; border: 4px solid var(--border); border-radius: 26px;
+      padding: 16px; box-shadow: 0 8px 0 var(--border); min-width: 0;
+    }
+    .album-grid {
+      display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px;
+      margin-top: 10px; background: #fff9fc;
+      border: 2.5px dashed #d7c7e2; border-radius: 16px; padding: 10px;
+    }
+    .collected {
+      border: 2px solid var(--border); border-radius: 12px; background: #fff;
+      text-align: center; padding: 8px 4px; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; gap: 3px; min-height: 82px;
+    }
+    .collected.holo { background: linear-gradient(135deg, #ffe3f1, #fff4b8, #c9fff0, #d8ecff, #ebd9ff); }
+    .collected small { font-size: 10px; font-weight: 900; color: var(--muted); }
+
+    .decorate-layout { display: grid; grid-template-columns: minmax(240px, 0.34fr) minmax(0, 0.66fr); gap: 18px; }
+    @media (max-width: 860px) { .decorate-layout { grid-template-columns: minmax(0, 1fr); } }
+    .tray-card {
+      background: #fff; border: 4px solid var(--border); border-radius: 26px;
+      padding: 16px; box-shadow: 0 8px 0 var(--border);
+    }
+    .tray-items {
+      display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 10px;
+      max-height: 360px; overflow-y: auto;
+    }
+    .tray-sticker {
+      border: 2px solid var(--border); border-radius: 12px; padding: 6px;
+      background: #fffdf8; cursor: pointer; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; gap: 2px; box-shadow: 0 3px 0 var(--border); min-height: 76px;
+    }
+    .tray-sticker.holo { background: linear-gradient(135deg, #ffe3f1, #fff4b8, #c9fff0, #d8ecff, #ebd9ff); }
+    .tray-sticker small { font-size: 9px; font-weight: 800; color: var(--muted); }
+    .canvas-toolbar { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin-bottom: 10px; }
+    .canvas-wrap {
+      position: relative; height: 480px; border: 4px solid var(--border); border-radius: 26px;
+      box-shadow: 0 8px 0 var(--border); overflow: hidden; touch-action: none;
+    }
+    .scene-trains { background: linear-gradient(180deg, #dff1ff 0%, #f5fbff 68%, #e6e2ec 68%, #d2ccd9 100%); }
+    .scene-seals  { background: linear-gradient(180deg, #d8f3ff 0%, #b8e8ff 64%, #ffecc2 64%, #f7dfa9 100%); }
+    .scene-cats   { background: radial-gradient(circle at 20% 20%, #fff0f6, #ffe3d8 60%, #f5d8c8 100%); }
+    .scene-boba   { background: linear-gradient(135deg, #fff2f8 0%, #fff9dc 50%, #e7fff5 100%); }
+    .washi {
+      position: absolute; width: 118px; height: 24px;
+      border-top: 2px dashed rgba(43,35,56,0.35); border-bottom: 2px dashed rgba(43,35,56,0.35);
+      opacity: 0.88; pointer-events: none;
+    }
+    .placed-sticker {
+      position: absolute; width: 74px; height: 74px; cursor: grab; user-select: none;
+      display: grid; place-items: center; filter: drop-shadow(0 4px 0 rgba(43,35,56,0.22));
+    }
+    .placed-sticker:active { cursor: grabbing; }
+    .placed-sticker.holo::after {
+      content: ""; position: absolute; inset: 4px; border-radius: 14px;
+      background: linear-gradient(135deg, rgba(255,122,193,0.22), rgba(255,229,143,0.22), rgba(183,240,220,0.22));
+      pointer-events: none;
+    }
+    .canvas-hint {
+      margin-top: 10px; font-size: 13px; font-weight: 700; color: var(--muted);
+      display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+    }
+
+    dialog {
+      border: 4px solid var(--border); border-radius: 24px; padding: 20px;
+      max-width: 600px; width: 92%; box-shadow: 0 10px 0 var(--border);
+    }
+    .heatmap { display: grid; grid-template-columns: repeat(10, 1fr); gap: 4px; margin: 12px 0; }
+    .cell { aspect-ratio: 1; border-radius: 6px; border: 1px solid rgba(43,35,56,0.25); font-size: 9px; display: grid; place-items: center; font-weight: 800; }
+  </style>
+</head>
+<body>
+  <div class="overlay" id="onboardOverlay">
+    <div class="onboard-card" id="onboardContent"></div>
+  </div>
+
+  <header>
+    <div class="brand-group">
+      <div class="logo">MULTIPEEL</div>
+      <div class="tabs">
+        <button class="btn sm tab-btn active" data-view="press">Press</button>
+        <button class="btn sm tab-btn" data-view="decorate">Decorate Album</button>
+      </div>
+      <span class="pill" id="runLabel">Round 1 of 3</span>
+      <span class="pill" id="modePill">Multiplication Only</span>
+    </div>
+    <div class="hud">
+      <div class="pill" id="stickerPill">Stickers: 3</div>
+      <button class="btn sm lav" id="helpTourBtn">?</button>
+      <button class="btn sm sky" id="parentBtn">Parent</button>
+    </div>
+  </header>
+
+  <main>
+    <section class="view active" id="view-press">
+      <div class="press-layout">
+        <div class="machine">
+          <div class="countdown-bar">
+            <div class="countdown-label" id="leftLabel">5 more orders to finish this round</div>
+            <div class="slots" id="slotPips"></div>
+          </div>
+
+          <div class="machine-top">
+            <div class="pack-switcher" id="packSwitcher"></div>
+            <button class="btn sm butter" id="zoomBtn">Zoom Guide</button>
+          </div>
+
+          <div class="screen">
+            <div class="customer-row">
+              <div class="avatar" id="custAvatar"></div>
+              <div class="speech" id="custSpeech">Welcome to Multipeel! Let's print your first order.</div>
+            </div>
+            <div class="meta-row">
+              <div class="equation-badge" id="eqBadge">2 × 3 = ?</div>
+              <span class="bucket-chip" id="bucketChip">New • Visual Guide ON</span>
+            </div>
+            <div class="guide-box" id="guideBox">
+              <div class="guide-header">
+                <div style="font-size:13px; font-weight:800;" id="guideText">Strategy hint</div>
+                <button class="close-guide" id="closeGuideBtn">Close ×</button>
+              </div>
+              <div class="array-wrap" id="arrayWrap"></div>
+            </div>
+          </div>
+
+          <div class="choices" id="choicesGrid"></div>
+
+          <div class="slot-bar"></div>
+          <div class="peel-tray" id="peelTray">
+            <div style="font-weight:900; font-size:14px; margin-bottom:8px;" id="peelMsg">Freshly printed! Tap to PEEL into your album!</div>
+            <button class="fresh-sticker" id="freshStickerBtn">
+              <span id="freshIcon"></span>
+              <small style="font-size:11px; font-weight:900;" id="freshLabel">HOLO!</small>
+            </button>
+          </div>
+        </div>
+
+        <aside class="album-panel">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+            <div>
+              <h3 style="margin:0 0 2px;">My Sticker Album</h3>
+              <div style="font-size:12px; font-weight:700; color:var(--muted);" id="albumSub">Boba Tea Collection</div>
+            </div>
+            <button class="btn sm mint" id="goDecorateBtn">Decorate →</button>
+          </div>
+          <div class="album-grid" id="albumGrid"></div>
+        </aside>
+      </div>
+    </section>
+
+    <section class="view" id="view-decorate">
+      <div class="decorate-layout">
+        <aside class="tray-card">
+          <h3 style="margin:0 0 4px;">Sticker Tray</h3>
+          <div style="font-size:12px; font-weight:700; color:var(--muted);">Tap a sticker to stamp it onto the page, then drag anywhere!</div>
+          <div class="tray-items" id="trayItems"></div>
+        </aside>
+
+        <div>
+          <div class="canvas-toolbar">
+            <button class="btn sm sky" data-scene="scene-trains">Sydney Central</button>
+            <button class="btn sm mint" data-scene="scene-seals">Seal Cove</button>
+            <button class="btn sm butter" data-scene="scene-cats">Cat Café</button>
+            <button class="btn sm lav" data-scene="scene-boba">Boba Counter</button>
+            <button class="btn sm pink" id="addWashiBtn">+ Washi Tape</button>
+            <button class="btn sm" id="clearCanvasBtn">Clear Page</button>
+          </div>
+          <div class="canvas-wrap scene-boba" id="decorateCanvas"></div>
+          <div class="canvas-hint">
+            <span>Tip: Drag to move • Tap a sticker on the page to spin it 30°</span>
+            <span id="placedCount">Placed: 0</span>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <dialog id="parentDialog">
+    <h3 style="margin-top:0;">Parent / Guardian Drawer</h3>
+    <p style="font-size:13px; font-weight:700; color:var(--muted);" id="parentSummary"></p>
+    <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:10px;">
+      <button class="btn sm butter" id="muteBtn">Sound: ON</button>
+      <button class="btn sm pink" id="divToggleBtn">Division Mode: OFF</button>
+      <button class="btn sm mint" id="premarkBtn">Pre-mark 2s, 5s, 10s as Warm</button>
+      <button class="btn sm sky" id="replayTourBtn">Replay Intro</button>
+      <button class="btn sm lav" id="resetBtn">Reset Demo</button>
+      <button class="btn sm" id="closeDialogBtn">Close</button>
+    </div>
+    <div style="font-size:12px; font-weight:700; color:var(--muted);">10×10 NSW Stage 2 Core Heatmap (optional 11s–12s bonus packs later)</div>
+    <div class="heatmap" id="heatmap"></div>
+  </dialog>
+
+  <script>
+    const ART = {
+      train: `<svg viewBox="0 0 64 64" width="100%" height="100%"><rect x="8" y="14" width="48" height="36" rx="10" fill="#ffb84d" stroke="#2b2338" stroke-width="3.5"/><rect x="14" y="20" width="36" height="14" rx="4" fill="#cce7ff" stroke="#2b2338" stroke-width="2.5"/><rect x="8" y="38" width="48" height="6" fill="#ff7a00"/><circle cx="20" cy="52" r="4" fill="#2b2338"/><circle cx="44" cy="52" r="4" fill="#2b2338"/><circle cx="18" cy="44" r="2.5" fill="#fff"/></svg>`,
+      seal: `<svg viewBox="0 0 64 64" width="100%" height="100%"><ellipse cx="32" cy="36" rx="22" ry="18" fill="#d7dee8" stroke="#2b2338" stroke-width="3.5"/><circle cx="24" cy="30" r="2.8" fill="#2b2338"/><circle cx="40" cy="30" r="2.8" fill="#2b2338"/><ellipse cx="32" cy="37" rx="6" ry="4" fill="#fff"/><circle cx="32" cy="36" r="2.2" fill="#2b2338"/><ellipse cx="14" cy="42" rx="6" ry="3.5" fill="#c2cbd8" stroke="#2b2338" stroke-width="2.5"/><ellipse cx="50" cy="42" rx="6" ry="3.5" fill="#c2cbd8" stroke="#2b2338" stroke-width="2.5"/></svg>`,
+      cat: `<svg viewBox="0 0 64 64" width="100%" height="100%"><path d="M16 24 L20 10 L30 18 L34 18 L44 10 L48 24 A20 18 0 1 1 16 24 Z" fill="#ffe3b3" stroke="#2b2338" stroke-width="3.5"/><circle cx="24" cy="34" r="2.8" fill="#2b2338"/><circle cx="40" cy="34" r="2.8" fill="#2b2338"/><path d="M29 39 Q32 42 35 39" fill="none" stroke="#2b2338" stroke-width="2.5" stroke-linecap="round"/><circle cx="19" cy="39" r="3" fill="#ff9ac9"/><circle cx="45" cy="39" r="3" fill="#ff9ac9"/></svg>`,
+      boba: `<svg viewBox="0 0 64 64" width="100%" height="100%"><rect x="29" y="6" width="6" height="16" rx="2" fill="#ff7ac1" stroke="#2b2338" stroke-width="2.5"/><path d="M16 22 H48 L44 54 H20 Z" fill="#ffdfc2" stroke="#2b2338" stroke-width="3.5"/><rect x="14" y="18" width="36" height="6" rx="3" fill="#fff" stroke="#2b2338" stroke-width="2.5"/><circle cx="25" cy="46" r="3.2" fill="#2b2338"/><circle cx="32" cy="48" r="3.2" fill="#2b2338"/><circle cx="39" cy="45" r="3.2" fill="#2b2338"/><circle cx="26" cy="33" r="2.2" fill="#2b2338"/><circle cx="38" cy="33" r="2.2" fill="#2b2338"/></svg>`,
+      press: `<svg viewBox="0 0 64 64" width="100%" height="100%"><rect x="10" y="14" width="44" height="36" rx="10" fill="#ff9ac9" stroke="#2b2338" stroke-width="3.5"/><rect x="18" y="20" width="28" height="12" rx="4" fill="#b7f0dc" stroke="#2b2338" stroke-width="2.5"/><rect x="18" y="38" width="28" height="18" rx="3" fill="#fff" stroke="#2b2338" stroke-width="2.5"/></svg>`
+    };
+
+    const GROUP_COLOURS = ['#ff9ac9', '#ffe58f', '#b7f0dc', '#cce7ff', '#e5dbff'];
+    const PACKS = [
+      { id: 'trains', label: 'Sydney Trains', art: 'train' },
+      { id: 'seals',  label: 'Seals',         art: 'seal' },
+      { id: 'cats',   label: 'Cats',          art: 'cat' },
+      { id: 'boba',   label: 'Boba Tea',      art: 'boba' },
+    ];
+    const WASHI_COLOURS = ['#ff9ac9', '#ffe58f', '#b7f0dc', '#cce7ff', '#e5dbff'];
+    const ROUND_GOAL = 5;
+    const BUCKET_NAMES = ['New', 'Shaky', 'Warm', 'Locked'];
+    const KEY = 'multipeel_v8_3';
+
+    const starterSquares = (art) => ([
+      { art, label: '2×2', holo: true },
+      { art, label: '3×3', holo: false },
+      { art, label: '5×5', holo: false },
+    ]);
+
+    const defaultState = () => ({
+      onboarded: false, pack: 'boba', run: 0, progressInRun: 0, divisionEnabled: false,
+      stickers: starterSquares('boba'), placed: [], washi: [], scene: 'scene-boba', muted: false, mastery: {}
+    });
+
+    let state = JSON.parse(localStorage.getItem(KEY) || 'null') || defaultState();
+    let currentQ = null, qStart = performance.now(), pendingSticker = null;
+    let audioCtx = null;
+
+    function sfx(kind) {
+      if (state.muted) return;
+      audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+      const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+      o.connect(g); g.connect(audioCtx.destination);
+      const t = audioCtx.currentTime;
+      if (kind === 'tap') { o.frequency.setValueAtTime(520, t); g.gain.setValueAtTime(0.05, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.06); o.start(t); o.stop(t + 0.06); }
+      else if (kind === 'print') { o.type = 'triangle'; o.frequency.setValueAtTime(523, t); o.frequency.setValueAtTime(784, t + 0.1); g.gain.setValueAtTime(0.08, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.26); o.start(t); o.stop(t + 0.26); }
+      else if (kind === 'peel') { o.type = 'sine'; o.frequency.setValueAtTime(640, t); o.frequency.exponentialRampToValueAtTime(1040, t + 0.16); g.gain.setValueAtTime(0.08, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.18); o.start(t); o.stop(t + 0.18); }
+      else { o.type = 'sine'; o.frequency.setValueAtTime(340, t); g.gain.setValueAtTime(0.04, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.14); o.start(t); o.stop(t + 0.14); }
+    }
+    function save() { localStorage.setItem(KEY, JSON.stringify(state)); }
+
+    function switchView(view) {
+      sfx('tap');
+      document.querySelectorAll('.view').forEach(v => v.classList.toggle('active', v.id === `view-${view}`));
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.view === view));
+      if (view === 'decorate') renderCanvas();
+    }
+
+    function openTour(step = 0) {
+      const overlay = document.getElementById('onboardOverlay');
+      const card = document.getElementById('onboardContent');
+      overlay.classList.add('show');
+      const dots = `<div class="step-dots"><span class="sdot ${step===0?'active':''}"></span><span class="sdot ${step===1?'active':''}"></span><span class="sdot ${step===2?'active':''}"></span></div>`;
+      if (step === 0) {
+        card.innerHTML = `${dots}<div style="width:76px;height:76px;margin:0 auto 8px;">${ART.press}</div><h2 style="margin:0 0 8px;">Welcome to Multipeel!</h2><p style="font-weight:600;color:var(--muted);margin:0 0 18px;">Print multiplication stickers, peel them into your album, then switch to <b>Decorate Album</b> to drag &amp; spin them!</p><button class="btn pink" onclick="sfx('tap'); openTour(1)">Pick My First Pack →</button>`;
+      } else if (step === 1) {
+        const picks = PACKS.map(p => `<button class="pack-choice ${state.pack===p.id?'selected':''}" onclick="selectStarterPack('${p.id}')"><div style="width:48px;height:48px;">${ART[p.art]}</div>${p.label}</button>`).join('');
+        card.innerHTML = `${dots}<h2 style="margin:0 0 6px;">Pick your starter album</h2><p style="font-weight:600;color:var(--muted);margin:0 0 8px;">You can switch packs anytime inside the shop.</p><div class="pack-picks">${picks}</div><button class="btn pink" onclick="sfx('tap'); openTour(2)">How Do I Print? →</button>`;
+      } else {
+        card.innerHTML = `${dots}<div style="width:70px;height:70px;margin:0 auto 8px;">${ART[PACKS.find(x=>x.id===state.pack).art]}</div><h2 style="margin:0 0 8px;">3 easy steps</h2><p style="font-weight:700;text-align:left;background:var(--pink-soft);padding:14px;border-radius:16px;border:2.5px solid var(--border);line-height:1.5;">1. Fulfil 5 orders per round (watch the tickboxes turn mint).<br/>2. Tap to <b>PEEL</b> each sticker into your album.<br/>3. Open <b>Decorate Album</b> to drag stickers &amp; washi tape anywhere!</p><button class="btn mint" onclick="finishTour()">Open My Sticker Shop</button>`;
+      }
+    }
+    window.selectStarterPack = (id) => {
+      sfx('tap');
+      state.pack = id;
+      const art = PACKS.find(x => x.id === id).art;
+      if (!state.onboarded) state.stickers = starterSquares(art);
+      save();
+      openTour(1);
+    };
+    window.finishTour = () => {
+      sfx('print');
+      state.onboarded = true; save();
+      document.getElementById('onboardOverlay').classList.remove('show');
+      renderAll(); nextOrder();
+    };
+
+    function getStrategyHint(q) {
+      if (q.isDiv) return `Think multiplication: ${q.a} × ? = ${q.a * q.b} — split ${q.a * q.b} stickers into ${q.a} equal colour groups!`;
+      const { a, b } = q;
+      if (a === 2 || b === 2) return `Double it! (${a} + ${a} = ${a*2})`;
+      if (a === 4 || b === 4) { const n = a === 4 ? b : a; return `Double-double! Double ${n} (${n*2}), then double again (${n*4})!`; }
+      if (a === 8 || b === 8) { const n = a === 8 ? b : a; return `Double, double, double! ${n} → ${n*2} → ${n*4} → ?`; }
+      if (a === 9 || b === 9) { const n = a === 9 ? b : a; return `Do ×10, then take 1 group away! (${n*10} − ${n})`; }
+      if (a === 6 || b === 6 || a === 7 || b === 7) { const s = a === 6 || a === 7 ? a : b; const o = s === a ? b : a; return `Split strategy: (${o} × 5) + (${o} × ${s - 5})!`; }
+      return `Sticker sheet: ${a} rows of ${b} stickers!`;
+    }
+
+    function buildDistractors(q) {
+      const opts = new Set([q.ans]);
+      const candidates = q.isDiv
+        ? [q.b + 1, q.b - 1, q.a, q.b + 2]
+        : [q.a * (q.b + 1), q.a * (q.b - 1), q.a + q.b, (q.a + 1) * q.b, (q.a - 1) * q.b];
+      candidates.forEach(c => { if (c > 0 && opts.size < 4) opts.add(c); });
+      let k = 1;
+      while (opts.size < 4) { if (q.ans + k > 0) opts.add(q.ans + k); k = k > 0 ? -k : -k + 1; }
+      return [...opts].sort(() => Math.random() - 0.5);
+    }
+
+    function nextOrder() {
+      pendingSticker = null;
+      document.getElementById('peelTray').classList.remove('show');
+      const p = PACKS.find(x => x.id === state.pack);
+      const tablePool = state.run === 0 ? [2, 5, 10] : state.run === 1 ? [2, 3, 4, 5, 10] : [3, 4, 6, 7, 8, 9];
+      const maxB = state.run === 0 ? 5 : state.run === 1 ? 7 : 10;
+      const a = tablePool[Math.floor(Math.random() * tablePool.length)];
+      const b = Math.floor(Math.random() * (maxB - 1)) + 2;
+      const prod = a * b;
+      const isDiv = state.divisionEnabled && state.run >= 1 && Math.random() < 0.4;
+      currentQ = isDiv
+        ? { a, b, ans: b, isDiv: true, text: `${prod} ÷ ${a} = ?`, speech: `Can you split ${prod} ${p.label} stickers onto ${a} equal pages?`, art: p.art }
+        : { a, b, ans: prod, isDiv: false, text: `${a} × ${b} = ?`, speech: `I'd love ${a} rows of ${b} ${p.label} stickers, please!`, art: p.art };
+
+      const key = `${a}-${b}`;
+      const level = state.mastery[key] ?? 0;
+      const autoShow = level <= 1;
+      document.getElementById('custAvatar').innerHTML = ART[currentQ.art];
+      document.getElementById('custSpeech').textContent = currentQ.speech;
+      document.getElementById('eqBadge').textContent = currentQ.text;
+      document.getElementById('bucketChip').textContent = `${BUCKET_NAMES[level]}${autoShow ? ' • Visual Guide ON' : ' • Recall Mode'}`;
+
+      if (autoShow) openGuide();
+      else document.getElementById('guideBox').classList.remove('show');
+
+      const grid = document.getElementById('choicesGrid'); grid.innerHTML = '';
+      buildDistractors(currentQ).forEach(num => {
+        const btn = document.createElement('button'); btn.className = 'stamp-btn'; btn.textContent = num;
+        btn.onclick = () => checkChoice(num, btn); grid.appendChild(btn);
+      });
+      qStart = performance.now();
+    }
+
+    function openGuide() {
+      const box = document.getElementById('guideBox');
+      const wrap = document.getElementById('arrayWrap');
+      wrap.innerHTML = '';
+      const rows = Math.min(currentQ.a, 10), cols = Math.min(currentQ.b, 10);
+
+      if (currentQ.isDiv) {
+        const divWrap = document.createElement('div'); divWrap.className = 'div-row-wrap';
+        for (let r = 0; r < rows; r++) {
+          const rowBox = document.createElement('div'); rowBox.className = 'div-row-box';
+          const colour = GROUP_COLOURS[r % GROUP_COLOURS.length];
+          const tag = document.createElement('span'); tag.className = 'div-row-tag'; tag.textContent = `G${r + 1}`;
+          rowBox.appendChild(tag);
+          for (let c = 0; c < cols; c++) { const d = document.createElement('div'); d.className = 'gdot'; d.style.background = colour; rowBox.appendChild(d); }
+          divWrap.appendChild(rowBox);
+        }
+        wrap.appendChild(divWrap);
+      } else {
+        const table = document.createElement('table'); table.className = 'array-table';
+        const headerRow = document.createElement('tr'); headerRow.appendChild(document.createElement('th'));
+        for (let c = 1; c <= cols; c++) { const th = document.createElement('th'); th.className = 'axis-label'; th.textContent = c; headerRow.appendChild(th); }
+        table.appendChild(headerRow);
+        for (let r = 1; r <= rows; r++) {
+          const tr = document.createElement('tr');
+          const rLabel = document.createElement('td'); rLabel.className = 'axis-label'; rLabel.textContent = r; tr.appendChild(rLabel);
+          for (let c = 1; c <= cols; c++) { const td = document.createElement('td'); const d = document.createElement('div'); d.className = 'gdot'; td.appendChild(d); tr.appendChild(td); }
+          table.appendChild(tr);
+        }
+        wrap.appendChild(table);
+      }
+      document.getElementById('guideText').textContent = getStrategyHint(currentQ);
+      box.classList.add('show');
+    }
+
+    function toggleGuide() {
+      sfx('tap');
+      const box = document.getElementById('guideBox');
+      if (box.classList.contains('show')) box.classList.remove('show'); else openGuide();
+    }
+
+    function checkChoice(num, btn) {
+      if (pendingSticker) return;
+      const key = `${currentQ.a}-${currentQ.b}`, elapsed = (performance.now() - qStart) / 1000;
+      if (num === currentQ.ans) {
+        const holo = elapsed < 3.8; sfx('print');
+        const prev = state.mastery[key] ?? 0;
+        state.mastery[key] = holo ? Math.min(3, prev + 2) : Math.min(3, prev + 1);
+        pendingSticker = { art: currentQ.art, label: currentQ.isDiv ? `${currentQ.a*currentQ.b}÷${currentQ.a}` : `${currentQ.a}×${currentQ.b}`, holo };
+        const fb = document.getElementById('freshStickerBtn');
+        fb.className = 'fresh-sticker' + (holo ? ' holo' : '');
+        document.getElementById('freshIcon').innerHTML = `<div style="width:48px;height:48px;">${ART[pendingSticker.art]}</div>`;
+        document.getElementById('freshLabel').textContent = holo ? 'HOLO FOIL!' : 'PEEL ME';
+        document.getElementById('peelMsg').textContent = holo ? 'Turbo Print! Tap to PEEL into your album!' : 'Order printed! Tap to PEEL into your album!';
+        document.getElementById('peelTray').classList.add('show');
+        document.getElementById('custSpeech').textContent = 'Awesome! Peel it into your album.';
+      } else {
+        sfx('wrong'); state.mastery[key] = 1;
+        btn.classList.add('wrong'); openGuide();
+        document.getElementById('custSpeech').textContent = currentQ.isDiv
+          ? 'Close! Check the equal colour groups and think multiplication.'
+          : 'Close! Check the Zoom Guide strategy hint and try again.';
+      }
+      save();
+    }
+
+    document.getElementById('freshStickerBtn').onclick = () => {
+      if (!pendingSticker) return;
+      sfx('peel'); state.stickers.unshift(pendingSticker); state.progressInRun += 1;
+      if (state.progressInRun >= ROUND_GOAL) {
+        state.progressInRun = 0;
+        state.run = (state.run + 1) % 3;
+      }
+      save(); renderAll(); nextOrder();
+    };
+
+    function renderAll() {
+      const p = PACKS.find(x => x.id === state.pack);
+      const remaining = ROUND_GOAL - state.progressInRun;
+      document.getElementById('runLabel').textContent = `Round ${state.run + 1} of 3`;
+      document.getElementById('leftLabel').textContent = `${remaining} more ${remaining === 1 ? 'order' : 'orders'} to finish this round`;
+      document.getElementById('modePill').textContent = state.divisionEnabled ? 'Mul + Div ON' : 'Multiplication Only';
+      document.getElementById('stickerPill').textContent = `Stickers: ${state.stickers.length}`;
+      document.getElementById('albumSub').textContent = `${p.label} Collection`;
+
+      const pips = document.getElementById('slotPips'); pips.innerHTML = '';
+      for (let i = 0; i < ROUND_GOAL; i++) {
+        const done = i < state.progressInRun;
+        const d = document.createElement('div');
+        d.className = 'tick-box' + (done ? ' checked' : '');
+        d.setAttribute('aria-label', done ? 'Completed order' : 'Remaining order');
+        d.textContent = done ? '✓' : '';
+        pips.appendChild(d);
+      }
+
+      const sw = document.getElementById('packSwitcher'); sw.innerHTML = '';
+      PACKS.forEach(pack => {
+        const b = document.createElement('button');
+        b.className = 'btn sm ' + (state.pack === pack.id ? 'sky' : '');
+        b.innerHTML = `<span style="width:16px;height:16px;display:inline-flex;">${ART[pack.art]}</span> ${pack.label}`;
+        b.onclick = () => { sfx('tap'); state.pack = pack.id; save(); renderAll(); nextOrder(); };
+        sw.appendChild(b);
+      });
+
+      const album = document.getElementById('albumGrid'); album.innerHTML = '';
+      state.stickers.slice(0, 9).forEach(s => {
+        const el = document.createElement('div'); el.className = 'collected' + (s.holo ? ' holo' : '');
+        el.innerHTML = `<div style="width:36px;height:36px;">${ART[s.art]}</div><small>${s.holo ? 'HOLO ' : ''}${s.label}</small>`;
+        album.appendChild(el);
+      });
+    }
+
+    function renderCanvas() {
+      const canvas = document.getElementById('decorateCanvas');
+      canvas.className = `canvas-wrap ${state.scene || 'scene-boba'}`;
+      canvas.innerHTML = '';
+
+      const tray = document.getElementById('trayItems'); tray.innerHTML = '';
+      state.stickers.forEach((s, idx) => {
+        const b = document.createElement('button');
+        b.className = 'tray-sticker' + (s.holo ? ' holo' : '');
+        b.innerHTML = `<div style="width:38px;height:38px;">${ART[s.art]}</div><small>${s.holo ? 'HOLO ' : ''}${s.label}</small>`;
+        b.onclick = () => {
+          sfx('peel');
+          const rect = canvas.getBoundingClientRect();
+          const x = Math.max(12, Math.min(rect.width - 92, 36 + ((state.placed.length * 46) % Math.max(120, rect.width - 126))));
+          const y = Math.max(12, Math.min(rect.height - 92, 40 + ((state.placed.length * 38) % Math.max(120, rect.height - 126))));
+          state.placed.push({ id: `${Date.now()}-${idx}`, art: s.art, label: s.label, holo: s.holo, x, y, rot: 0 });
+          save(); renderCanvas();
+        };
+        tray.appendChild(b);
+      });
+
+      (state.washi || []).forEach(w => {
+        const el = document.createElement('div'); el.className = 'washi';
+        el.style.left = `${w.x}px`; el.style.top = `${w.y}px`; el.style.background = w.colour; el.style.transform = `rotate(${w.rot}deg)`;
+        canvas.appendChild(el);
+      });
+
+      (state.placed || []).forEach(item => {
+        const el = document.createElement('div'); el.className = 'placed-sticker' + (item.holo ? ' holo' : '');
+        el.style.left = `${item.x}px`; el.style.top = `${item.y}px`; el.style.transform = `rotate(${item.rot || 0}deg)`;
+        el.innerHTML = ART[item.art];
+        let dragging = false, moved = false, startX = 0, startY = 0, origX = item.x, origY = item.y;
+        el.onpointerdown = (e) => { dragging = true; moved = false; startX = e.clientX; startY = e.clientY; origX = item.x; origY = item.y; el.setPointerCapture(e.pointerId); };
+        el.onpointermove = (e) => {
+          if (!dragging) return;
+          const dx = e.clientX - startX, dy = e.clientY - startY;
+          if (Math.hypot(dx, dy) > 5) moved = true;
+          const rect = canvas.getBoundingClientRect();
+          item.x = Math.max(0, Math.min(rect.width - 74, origX + dx));
+          item.y = Math.max(0, Math.min(rect.height - 74, origY + dy));
+          el.style.left = `${item.x}px`; el.style.top = `${item.y}px`;
+        };
+        el.onpointerup = () => {
+          if (!dragging) return;
+          dragging = false;
+          if (!moved) { sfx('tap'); item.rot = ((item.rot || 0) + 30) % 360; el.style.transform = `rotate(${item.rot}deg)`; }
+          save();
+        };
+        canvas.appendChild(el);
+      });
+      document.getElementById('placedCount').textContent = `Placed: ${(state.placed || []).length}`;
+    }
+
+    function renderHeatmap() {
+      const hm = document.getElementById('heatmap'); hm.innerHTML = '';
+      for (let r = 1; r <= 10; r++) for (let c = 1; c <= 10; c++) {
+        const lvl = state.mastery[`${r}-${c}`] ?? state.mastery[`${c}-${r}`] ?? 0;
+        const cell = document.createElement('div'); cell.className = 'cell';
+        cell.style.background = lvl >= 3 ? '#b7f0dc' : lvl === 2 ? '#ffe58f' : lvl === 1 ? '#ffd8ec' : '#f4f2f8';
+        cell.textContent = `${r}×${c}`; hm.appendChild(cell);
+      }
+    }
+
+    function syncParentLabels() {
+      document.getElementById('parentSummary').textContent = `Stickers: ${state.stickers.length} • Division: ${state.divisionEnabled ? 'ON' : 'OFF'} • Sound: ${state.muted ? 'MUTED' : 'ON'}`;
+      document.getElementById('muteBtn').textContent = `Sound: ${state.muted ? 'MUTED' : 'ON'}`;
+      document.getElementById('divToggleBtn').textContent = `Division Mode: ${state.divisionEnabled ? 'ON' : 'OFF'}`;
+    }
+
+    document.querySelectorAll('.tab-btn').forEach(b => b.onclick = () => switchView(b.dataset.view));
+    document.getElementById('goDecorateBtn').onclick = () => switchView('decorate');
+    document.querySelectorAll('[data-scene]').forEach(b => b.onclick = () => { sfx('tap'); state.scene = b.dataset.scene; save(); renderCanvas(); });
+    document.getElementById('addWashiBtn').onclick = () => {
+      sfx('peel');
+      const rect = document.getElementById('decorateCanvas').getBoundingClientRect();
+      state.washi.push({ x: Math.max(12, Math.random() * Math.max(60, rect.width - 140)), y: Math.max(12, Math.random() * Math.max(60, rect.height - 50)), rot: Math.floor(Math.random() * 34) - 17, colour: WASHI_COLOURS[state.washi.length % WASHI_COLOURS.length] });
+      save(); renderCanvas();
+    };
+    document.getElementById('clearCanvasBtn').onclick = () => { sfx('tap'); state.placed = []; state.washi = []; save(); renderCanvas(); };
+
+    document.getElementById('zoomBtn').onclick = toggleGuide;
+    document.getElementById('closeGuideBtn').onclick = () => { sfx('tap'); document.getElementById('guideBox').classList.remove('show'); };
+    document.getElementById('helpTourBtn').onclick = () => openTour(0);
+    document.getElementById('parentBtn').onclick = () => {
+      if (prompt('Parent check: 14 × 3 = ?') !== '42') return;
+      syncParentLabels(); renderHeatmap();
+      document.getElementById('parentDialog').showModal();
+    };
+    document.getElementById('divToggleBtn').onclick = () => { state.divisionEnabled = !state.divisionEnabled; save(); renderAll(); syncParentLabels(); nextOrder(); };
+    document.getElementById('premarkBtn').onclick = () => {
+      [2, 5, 10].forEach(a => { for (let b = 1; b <= 10; b++) state.mastery[`${a}-${b}`] = Math.max(state.mastery[`${a}-${b}`] ?? 0, 2); });
+      save(); renderHeatmap(); syncParentLabels();
+      document.getElementById('parentSummary').textContent = '2s, 5s, and 10s pre-marked as Warm!';
+    };
+    document.getElementById('muteBtn').onclick = () => { state.muted = !state.muted; save(); syncParentLabels(); };
+    document.getElementById('replayTourBtn').onclick = () => { document.getElementById('parentDialog').close(); openTour(0); };
+    document.getElementById('resetBtn').onclick = () => {
+      localStorage.removeItem(KEY); state = defaultState(); pendingSticker = null; save();
+      document.getElementById('parentDialog').close(); switchView('press'); renderAll(); openTour(0);
+      document.getElementById('custSpeech').textContent = 'Reset complete — fresh start with multiplication anchors!';
+    };
+    document.getElementById('closeDialogBtn').onclick = () => document.getElementById('parentDialog').close();
+
+    renderAll();
+    if (!state.onboarded) openTour(0);
+    else nextOrder();
+  </script>
+</body>
+</html>
