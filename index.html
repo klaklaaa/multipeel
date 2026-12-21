@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="theme-color" content="#ff7ac1" />
-  <title>Multipeel — Retro Sticker Press (v8.3)</title>
+  <title>Multipeel — Retro Sticker Press (v8.4)</title>
   <style>
     :root {
       --bg: #fff5fa;
@@ -62,6 +62,7 @@
       background: var(--pink-soft); border: 2px solid var(--border);
       border-radius: 999px; padding: 4px 10px; font-size: 12px; font-weight: 800; white-space: nowrap;
     }
+    .pill.bonus { background: var(--butter); }
     .tab-btn.active { background: var(--butter); }
 
     .overlay {
@@ -75,6 +76,7 @@
       max-width: 540px; width: 100%; padding: 26px; text-align: center;
       box-shadow: 0 10px 0 var(--border);
     }
+    .done-actions { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin-top: 18px; }
     .pack-picks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 16px 0; }
     .pack-choice {
       border: 3px solid var(--border); border-radius: 18px; padding: 12px;
@@ -114,9 +116,7 @@
       border: 2.5px solid var(--border); background: #fff6fa;
       display: grid; place-items: center; font-size: 15px; font-weight: 900; color: transparent;
     }
-    .tick-box.checked {
-      background: #7ee8b8; color: var(--ink);
-    }
+    .tick-box.checked { background: #7ee8b8; color: var(--ink); }
 
     .machine-top {
       display: flex; justify-content: space-between; align-items: center;
@@ -263,6 +263,19 @@
     <div class="onboard-card" id="onboardContent"></div>
   </div>
 
+  <!-- Daily Done / Bonus Round Celebration Modal -->
+  <div class="overlay" id="doneOverlay">
+    <div class="onboard-card">
+      <div style="width:76px;height:76px;margin:0 auto 8px;" id="doneIcon"></div>
+      <h2 style="margin:0 0 8px;">Success! You’re all done for today!</h2>
+      <p style="font-weight:700;color:var(--muted);margin:0;">You finished all 3 rounds and packed your sticker album. Want to decorate your page or do a mixed bonus round?</p>
+      <div class="done-actions">
+        <button class="btn mint" id="doneDecorateBtn">Decorate my album</button>
+        <button class="btn pink" id="doneBonusBtn">Do a bonus round</button>
+      </div>
+    </div>
+  </div>
+
   <header>
     <div class="brand-group">
       <div class="logo">MULTIPEEL</div>
@@ -398,6 +411,7 @@
     const WASHI_COLOURS = ['#ff9ac9', '#ffe58f', '#b7f0dc', '#cce7ff', '#e5dbff'];
     const ROUND_GOAL = 5;
     const BUCKET_NAMES = ['New', 'Shaky', 'Warm', 'Locked'];
+    // Keeps v8.3 key so existing iPad progress stays intact
     const KEY = 'multipeel_v8_3';
 
     const starterSquares = (art) => ([
@@ -407,7 +421,7 @@
     ]);
 
     const defaultState = () => ({
-      onboarded: false, pack: 'boba', run: 0, progressInRun: 0, divisionEnabled: false,
+      onboarded: false, pack: 'boba', run: 0, progressInRun: 0, bonusMode: false, divisionEnabled: false,
       stickers: starterSquares('boba'), placed: [], washi: [], scene: 'scene-boba', muted: false, mastery: {}
     });
 
@@ -424,6 +438,7 @@
       if (kind === 'tap') { o.frequency.setValueAtTime(520, t); g.gain.setValueAtTime(0.05, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.06); o.start(t); o.stop(t + 0.06); }
       else if (kind === 'print') { o.type = 'triangle'; o.frequency.setValueAtTime(523, t); o.frequency.setValueAtTime(784, t + 0.1); g.gain.setValueAtTime(0.08, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.26); o.start(t); o.stop(t + 0.26); }
       else if (kind === 'peel') { o.type = 'sine'; o.frequency.setValueAtTime(640, t); o.frequency.exponentialRampToValueAtTime(1040, t + 0.16); g.gain.setValueAtTime(0.08, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.18); o.start(t); o.stop(t + 0.18); }
+      else if (kind === 'celebrate') { o.type = 'triangle'; o.frequency.setValueAtTime(523, t); o.frequency.setValueAtTime(659, t + 0.12); o.frequency.setValueAtTime(784, t + 0.24); o.frequency.setValueAtTime(1046, t + 0.36); g.gain.setValueAtTime(0.09, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.55); o.start(t); o.stop(t + 0.55); }
       else { o.type = 'sine'; o.frequency.setValueAtTime(340, t); g.gain.setValueAtTime(0.04, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.14); o.start(t); o.stop(t + 0.14); }
     }
     function save() { localStorage.setItem(KEY, JSON.stringify(state)); }
@@ -464,6 +479,13 @@
       renderAll(); nextOrder();
     };
 
+    function showDailyDone() {
+      sfx('celebrate');
+      const p = PACKS.find(x => x.id === state.pack);
+      document.getElementById('doneIcon').innerHTML = ART[p.art];
+      document.getElementById('doneOverlay').classList.add('show');
+    }
+
     function getStrategyHint(q) {
       if (q.isDiv) return `Think multiplication: ${q.a} × ? = ${q.a * q.b} — split ${q.a * q.b} stickers into ${q.a} equal colour groups!`;
       const { a, b } = q;
@@ -490,12 +512,14 @@
       pendingSticker = null;
       document.getElementById('peelTray').classList.remove('show');
       const p = PACKS.find(x => x.id === state.pack);
-      const tablePool = state.run === 0 ? [2, 5, 10] : state.run === 1 ? [2, 3, 4, 5, 10] : [3, 4, 6, 7, 8, 9];
-      const maxB = state.run === 0 ? 5 : state.run === 1 ? 7 : 10;
+      const tablePool = state.bonusMode
+        ? [3, 4, 6, 7, 8, 9]
+        : (state.run === 0 ? [2, 5, 10] : state.run === 1 ? [2, 3, 4, 5, 10] : [3, 4, 6, 7, 8, 9]);
+      const maxB = state.bonusMode ? 10 : (state.run === 0 ? 5 : state.run === 1 ? 7 : 10);
       const a = tablePool[Math.floor(Math.random() * tablePool.length)];
       const b = Math.floor(Math.random() * (maxB - 1)) + 2;
       const prod = a * b;
-      const isDiv = state.divisionEnabled && state.run >= 1 && Math.random() < 0.4;
+      const isDiv = state.divisionEnabled && (state.bonusMode || state.run >= 1) && Math.random() < 0.4;
       currentQ = isDiv
         ? { a, b, ans: b, isDiv: true, text: `${prod} ÷ ${a} = ?`, speech: `Can you split ${prod} ${p.label} stickers onto ${a} equal pages?`, art: p.art }
         : { a, b, ans: prod, isDiv: false, text: `${a} × ${b} = ?`, speech: `I'd love ${a} rows of ${b} ${p.label} stickers, please!`, art: p.art };
@@ -588,17 +612,44 @@
       if (!pendingSticker) return;
       sfx('peel'); state.stickers.unshift(pendingSticker); state.progressInRun += 1;
       if (state.progressInRun >= ROUND_GOAL) {
+        if (!state.bonusMode && state.run === 2) {
+          save(); renderAll();
+          document.getElementById('peelTray').classList.remove('show');
+          pendingSticker = null;
+          showDailyDone();
+          return;
+        }
         state.progressInRun = 0;
-        state.run = (state.run + 1) % 3;
+        if (!state.bonusMode) state.run += 1;
       }
+      save(); renderAll(); nextOrder();
+    };
+
+    document.getElementById('doneDecorateBtn').onclick = () => {
+      document.getElementById('doneOverlay').classList.remove('show');
+      state.progressInRun = 0;
+      state.bonusMode = true;
+      save(); renderAll();
+      switchView('decorate');
+    };
+    document.getElementById('doneBonusBtn').onclick = () => {
+      sfx('print');
+      document.getElementById('doneOverlay').classList.remove('show');
+      state.progressInRun = 0;
+      state.bonusMode = true;
       save(); renderAll(); nextOrder();
     };
 
     function renderAll() {
       const p = PACKS.find(x => x.id === state.pack);
       const remaining = ROUND_GOAL - state.progressInRun;
-      document.getElementById('runLabel').textContent = `Round ${state.run + 1} of 3`;
-      document.getElementById('leftLabel').textContent = `${remaining} more ${remaining === 1 ? 'order' : 'orders'} to finish this round`;
+      const runEl = document.getElementById('runLabel');
+      runEl.textContent = state.bonusMode ? 'Bonus Round (Mixed)' : `Round ${state.run + 1} of 3`;
+      runEl.className = state.bonusMode ? 'pill bonus' : 'pill';
+
+      document.getElementById('leftLabel').textContent = remaining === 0
+        ? 'All 5 orders done!'
+        : `${remaining} more ${remaining === 1 ? 'order' : 'orders'} to finish this round`;
       document.getElementById('modePill').textContent = state.divisionEnabled ? 'Mul + Div ON' : 'Multiplication Only';
       document.getElementById('stickerPill').textContent = `Stickers: ${state.stickers.length}`;
       document.getElementById('albumSub').textContent = `${p.label} Collection`;
