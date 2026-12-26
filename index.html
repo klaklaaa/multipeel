@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="theme-color" content="#ff7ac1" />
-  <title>Multipeel — Retro Sticker Press (v8.4)</title>
+  <title>Multipeel — Retro Sticker Press (v8.5)</title>
   <style>
     :root {
       --bg: #fff5fa;
@@ -263,15 +263,15 @@
     <div class="onboard-card" id="onboardContent"></div>
   </div>
 
-  <!-- Daily Done / Bonus Round Celebration Modal -->
+  <!-- 15-Order Set Completion Modal (triggers after every 3 rounds / 15 orders) -->
   <div class="overlay" id="doneOverlay">
     <div class="onboard-card">
       <div style="width:76px;height:76px;margin:0 auto 8px;" id="doneIcon"></div>
-      <h2 style="margin:0 0 8px;">Success! You’re all done for today!</h2>
-      <p style="font-weight:700;color:var(--muted);margin:0;">You finished all 3 rounds and packed your sticker album. Want to decorate your page or do a mixed bonus round?</p>
+      <h2 style="margin:0 0 8px;" id="doneTitle">Success! You’re all done for today!</h2>
+      <p style="font-weight:700;color:var(--muted);margin:0;" id="doneText">You finished all 3 rounds (15 orders) and packed your sticker album. Want to decorate your page or do another set of 15?</p>
       <div class="done-actions">
         <button class="btn mint" id="doneDecorateBtn">Decorate my album</button>
-        <button class="btn pink" id="doneBonusBtn">Do a bonus round</button>
+        <button class="btn pink" id="doneBonusBtn">Do 15 more (Bonus set)</button>
       </div>
     </div>
   </div>
@@ -409,7 +409,7 @@
       { id: 'boba',   label: 'Boba Tea',      art: 'boba' },
     ];
     const WASHI_COLOURS = ['#ff9ac9', '#ffe58f', '#b7f0dc', '#cce7ff', '#e5dbff'];
-    const ROUND_GOAL = 5;
+    const ROUND_GOAL = 5; // 5 orders per round x 3 rounds = 15-order gate
     const BUCKET_NAMES = ['New', 'Shaky', 'Warm', 'Locked'];
     // Keeps v8.3 key so existing iPad progress stays intact
     const KEY = 'multipeel_v8_3';
@@ -420,12 +420,36 @@
       { art, label: '5×5', holo: false },
     ]);
 
+    // Returns the current "school day" key using a 7:00 AM local rollover
+    function getSessionDayKey(now = new Date()) {
+      const d = new Date(now);
+      if (d.getHours() < 7) d.setDate(d.getDate() - 1);
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, '0');
+      const day = String(d.getDate()).padStart(2, '0');
+      return `${y}-${m}-${day}`;
+    }
+
     const defaultState = () => ({
       onboarded: false, pack: 'boba', run: 0, progressInRun: 0, bonusMode: false, divisionEnabled: false,
+      lastSessionDay: getSessionDayKey(),
       stickers: starterSquares('boba'), placed: [], washi: [], scene: 'scene-boba', muted: false, mastery: {}
     });
 
     let state = JSON.parse(localStorage.getItem(KEY) || 'null') || defaultState();
+
+    // Daily 7:00 AM reset: resets rounds & bonusMode cleanly without touching stickers/heatmap/canvas
+    function checkDailyReset() {
+      const todayKey = getSessionDayKey();
+      if (state.lastSessionDay !== todayKey) {
+        state.run = 0;
+        state.progressInRun = 0;
+        state.bonusMode = false;
+        state.lastSessionDay = todayKey;
+        save();
+      }
+    }
+
     let currentQ = null, qStart = performance.now(), pendingSticker = null;
     let audioCtx = null;
 
@@ -461,7 +485,7 @@
         const picks = PACKS.map(p => `<button class="pack-choice ${state.pack===p.id?'selected':''}" onclick="selectStarterPack('${p.id}')"><div style="width:48px;height:48px;">${ART[p.art]}</div>${p.label}</button>`).join('');
         card.innerHTML = `${dots}<h2 style="margin:0 0 6px;">Pick your starter album</h2><p style="font-weight:600;color:var(--muted);margin:0 0 8px;">You can switch packs anytime inside the shop.</p><div class="pack-picks">${picks}</div><button class="btn pink" onclick="sfx('tap'); openTour(2)">How Do I Print? →</button>`;
       } else {
-        card.innerHTML = `${dots}<div style="width:70px;height:70px;margin:0 auto 8px;">${ART[PACKS.find(x=>x.id===state.pack).art]}</div><h2 style="margin:0 0 8px;">3 easy steps</h2><p style="font-weight:700;text-align:left;background:var(--pink-soft);padding:14px;border-radius:16px;border:2.5px solid var(--border);line-height:1.5;">1. Fulfil 5 orders per round (watch the tickboxes turn mint).<br/>2. Tap to <b>PEEL</b> each sticker into your album.<br/>3. Open <b>Decorate Album</b> to drag stickers &amp; washi tape anywhere!</p><button class="btn mint" onclick="finishTour()">Open My Sticker Shop</button>`;
+        card.innerHTML = `${dots}<div style="width:70px;height:70px;margin:0 auto 8px;">${ART[PACKS.find(x=>x.id===state.pack).art]}</div><h2 style="margin:0 0 8px;">3 easy steps</h2><p style="font-weight:700;text-align:left;background:var(--pink-soft);padding:14px;border-radius:16px;border:2.5px solid var(--border);line-height:1.5;">1. Fulfil 5 orders per round (3 rounds = 15 orders!).<br/>2. Tap to <b>PEEL</b> each sticker into your album.<br/>3. Open <b>Decorate Album</b> to drag stickers &amp; washi tape anywhere!</p><button class="btn mint" onclick="finishTour()">Open My Sticker Shop</button>`;
       }
     }
     window.selectStarterPack = (id) => {
@@ -483,6 +507,12 @@
       sfx('celebrate');
       const p = PACKS.find(x => x.id === state.pack);
       document.getElementById('doneIcon').innerHTML = ART[p.art];
+      document.getElementById('doneTitle').textContent = state.bonusMode
+        ? 'Awesome! Bonus set complete!'
+        : 'Success! You’re all done for today!';
+      document.getElementById('doneText').textContent = state.bonusMode
+        ? 'You finished another 15 orders! Ready to decorate your page, or want to do 15 more?'
+        : 'You finished all 3 rounds (15 orders) and packed your sticker album. Want to decorate your page or do another set of 15?';
       document.getElementById('doneOverlay').classList.add('show');
     }
 
@@ -612,7 +642,8 @@
       if (!pendingSticker) return;
       sfx('peel'); state.stickers.unshift(pendingSticker); state.progressInRun += 1;
       if (state.progressInRun >= ROUND_GOAL) {
-        if (!state.bonusMode && state.run === 2) {
+        // Gate every 3 rounds (15 orders) — whether initial set or bonus set
+        if (state.run === 2) {
           save(); renderAll();
           document.getElementById('peelTray').classList.remove('show');
           pendingSticker = null;
@@ -620,13 +651,14 @@
           return;
         }
         state.progressInRun = 0;
-        if (!state.bonusMode) state.run += 1;
+        state.run += 1;
       }
       save(); renderAll(); nextOrder();
     };
 
     document.getElementById('doneDecorateBtn').onclick = () => {
       document.getElementById('doneOverlay').classList.remove('show');
+      state.run = 0;
       state.progressInRun = 0;
       state.bonusMode = true;
       save(); renderAll();
@@ -635,6 +667,7 @@
     document.getElementById('doneBonusBtn').onclick = () => {
       sfx('print');
       document.getElementById('doneOverlay').classList.remove('show');
+      state.run = 0;
       state.progressInRun = 0;
       state.bonusMode = true;
       save(); renderAll(); nextOrder();
@@ -644,7 +677,7 @@
       const p = PACKS.find(x => x.id === state.pack);
       const remaining = ROUND_GOAL - state.progressInRun;
       const runEl = document.getElementById('runLabel');
-      runEl.textContent = state.bonusMode ? 'Bonus Round (Mixed)' : `Round ${state.run + 1} of 3`;
+      runEl.textContent = state.bonusMode ? `Bonus Round ${state.run + 1} of 3` : `Round ${state.run + 1} of 3`;
       runEl.className = state.bonusMode ? 'pill bonus' : 'pill';
 
       document.getElementById('leftLabel').textContent = remaining === 0
@@ -783,6 +816,16 @@
       document.getElementById('custSpeech').textContent = 'Reset complete — fresh start with multiplication anchors!';
     };
     document.getElementById('closeDialogBtn').onclick = () => document.getElementById('parentDialog').close();
+
+    // Check for 7:00 AM daily rollover on load and whenever she returns to the app
+    checkDailyReset();
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) {
+        const before = state.lastSessionDay;
+        checkDailyReset();
+        if (state.lastSessionDay !== before) { renderAll(); nextOrder(); }
+      }
+    });
 
     renderAll();
     if (!state.onboarded) openTour(0);
