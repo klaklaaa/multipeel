@@ -830,6 +830,107 @@
     renderAll();
     if (!state.onboarded) openTour(0);
     else nextOrder();
+
+    // PWA Service Worker registration & auto-update handling
+    (function setupAutoUpdate() {
+      let refreshing = false;
+      let swRegistration = null;
+      let currentBuildTag = null;
+      let lastCheckAt = 0;
+
+      function reloadOnce() {
+        if (refreshing) return;
+        try {
+          const lastReload = Number(sessionStorage.getItem('multipeel_last_reload') || 0);
+          if (Date.now() - lastReload < 10000) return;
+          sessionStorage.setItem('multipeel_last_reload', String(Date.now()));
+        } catch (_) {}
+        refreshing = true;
+        window.location.reload();
+      }
+
+      async function fetchBuildTag() {
+        try {
+          const res = await fetch('./index.html', { method: 'HEAD', cache: 'no-store' });
+          if (!res.ok) return null;
+          return res.headers.get('etag') || res.headers.get('last-modified') || null;
+        } catch (_) {
+          return null;
+        }
+      }
+
+      async function checkForUpdates(force = false) {
+        const now = Date.now();
+        if (!force && now - lastCheckAt < 15000) return;
+        lastCheckAt = now;
+
+        if (swRegistration) {
+          swRegistration.update().catch(() => {});
+          if (swRegistration.waiting) {
+            swRegistration.waiting.postMessage({ type: 'SKIP_WAITING' });
+          }
+        }
+
+        if (!navigator.onLine) return;
+        const latestTag = await fetchBuildTag();
+        if (!latestTag) return;
+        if (!currentBuildTag) {
+          currentBuildTag = latestTag;
+        } else if (latestTag !== currentBuildTag) {
+          reloadOnce();
+        }
+      }
+
+      if ('serviceWorker' in navigator) {
+        let hasController = Boolean(navigator.serviceWorker.controller);
+
+        navigator.serviceWorker.addEventListener('controllerchange', () => {
+          if (!hasController) {
+            // First-time SW claim on a previously uncontrolled page; already on fresh HTML
+            hasController = true;
+            return;
+          }
+          reloadOnce();
+        });
+
+        window.addEventListener('load', () => {
+          navigator.serviceWorker
+            .register('./sw.js', { updateViaCache: 'none' })
+            .then((reg) => {
+              swRegistration = reg;
+
+              if (reg.waiting) {
+                reg.waiting.postMessage({ type: 'SKIP_WAITING' });
+              }
+
+              reg.addEventListener('updatefound', () => {
+                const worker = reg.installing;
+                if (!worker) return;
+                worker.addEventListener('statechange', () => {
+                  if (worker.state === 'installed' && navigator.serviceWorker.controller) {
+                    worker.postMessage({ type: 'SKIP_WAITING' });
+                  }
+                });
+              });
+
+              checkForUpdates(true);
+            })
+            .catch(() => {
+              checkForUpdates(true);
+            });
+        });
+      } else {
+        window.addEventListener('load', () => checkForUpdates(true));
+      }
+
+      document.addEventListener('visibilitychange', () => {
+        if (!document.hidden) checkForUpdates();
+      });
+      window.addEventListener('pageshow', (event) => {
+        if (event.persisted) checkForUpdates(true);
+      });
+      window.addEventListener('online', () => checkForUpdates(true));
+    })();
   </script>
 </body>
 </html>
